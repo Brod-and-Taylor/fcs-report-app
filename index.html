@@ -347,7 +347,7 @@
     .change-to.conf-vlow   { color: #7a7a7a; }
     /* Date changes */
     .change-to.date-change { color: #0073ea; }
-    .change-to.fcs-change  { color: rgb(160, 112, 64); }
+    .change-to.fcs-change  { color: #6b3fd9; }
     /* Group label pill */
     .change-group {
       font-size: 10px;
@@ -450,6 +450,20 @@
       transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
     .dot-wrapper-fcs { z-index: 4; }
+    /* FCS points: bolder than the FFS dots so they stand out */
+    .dot-wrapper-fcs .dot {
+      width: 16px;
+      height: 16px;
+      border-width: 3px;
+      box-shadow: 0 1px 6px rgba(107, 63, 217, 0.45);
+    }
+    .dot-wrapper-fcs .conf-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 1px 4px rgba(107, 63, 217, 0.35);
+    }
     .dot-wrapper:hover .dot {
       transform: scale(1.5);
       box-shadow: 0 2px 8px rgba(0,0,0,0.28);
@@ -522,6 +536,31 @@
       padding-left: 2px;
     }
     .dot-wrapper-secondary .dot { border-color: #dfe2ec; }
+    /* ── On Hold section (names only) ── */
+    .roadmap-onhold {
+      margin-top: 14px;
+      padding: 12px 16px 14px;
+      border: 1px dashed #dcdfe8;
+      border-radius: 10px;
+    }
+    .roadmap-onhold-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #9699a6;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+      padding-left: 2px;
+    }
+    .onhold-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .onhold-item {
+      font-size: 12px;
+      color: #676879;
+      background: #f6f7fb;
+      border: 1px solid #eceef3;
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
     /* ── States ── */
     .state-msg { padding: 48px; text-align: center; color: #676879; font-size: 14px; }
     .state-error {
@@ -625,6 +664,7 @@
       }
       .legend { padding: 12px 14px 0; margin-top: 12px; gap: 10px; }
       .dot { width: 18px; height: 18px; }
+      .dot-wrapper-fcs .dot { width: 20px; height: 20px; }
       .conf-badge { font-size: 8px; }
       #tooltip.mobile-show {
         position: fixed !important;
@@ -752,7 +792,7 @@ const FFS_COL         = 'date_mm06txhj';
 const CONF_COL        = 'numeric_mkz3rvnr';
 // GTM Launches board — source of the FCS date shown as a second point per product
 const GTM_BOARD_ID    = 18434045053;
-const FCS_COLOR       = 'rgb(160, 112, 64)';
+const FCS_COLOR       = '#6b3fd9';
 const GTM_FCS_COL     = 'date_mm7v9p4f';   // "FCS Date" column on GTM Launches
 // Roadmap item name → GTM Launches item name, for products named differently on the two boards
 const GTM_NAME_ALIASES = {
@@ -916,7 +956,7 @@ function formatChangeTime(isoStr) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: diffDays > 365 ? 'numeric' : undefined });
 }
 // ── Render chart ─────────────────────────────────────────────────────────────
-function renderChart(items, secondaryItems = []) {
+function renderChart(items, secondaryItems = [], onHoldItems = []) {
   const area = document.getElementById('chart-area');
   if (!items.length) {
     area.innerHTML = '<div class="state-msg">No items with FFS dates found in the Active Developments group.</div>';
@@ -963,6 +1003,8 @@ function renderChart(items, secondaryItems = []) {
   ).join('');
   // secondary=true gives the dot a subtly different border color (matching the
   // gray section background) so the second block reads as visually distinct.
+  // Dates before the first month on the axis are simply not drawn.
+  const inRange = d => d && parseDate(d) >= rangeStart;
   function dotRowHtml(item, secondary) {
     const dp     = pct(parseDate(item.ffsDate));
     const color  = confColor(item.confidence ?? 0);
@@ -974,6 +1016,7 @@ function renderChart(items, secondaryItems = []) {
         <div class="item-track">
           <div class="track-line"></div>
           ${gridHtml}
+          ${inRange(item.ffsDate) ? `
           <div class="${dotCls}"
             style="left:${dp}%"
             data-name="${esc(item.name)}"
@@ -986,8 +1029,8 @@ function renderChart(items, secondaryItems = []) {
             onclick="tapTip(event,this)">
             <div class="conf-badge" style="background:${color}">${badge}</div>
             <div class="dot" style="background:${color}"></div>
-          </div>
-          ${item.fcsDate ? `
+          </div>` : ''}
+          ${inRange(item.fcsDate) ? `
           <div class="${dotCls} dot-wrapper-fcs"
             style="left:${pct(parseDate(item.fcsDate))}%"
             data-name="${esc(item.name)}"
@@ -1008,6 +1051,13 @@ function renderChart(items, secondaryItems = []) {
   const secondaryRowsHtml = secondaryItems.length
     ? secondaryItems.map(item => dotRowHtml(item, true)).join('')
     : '<div class="state-msg" style="padding:16px 4px;font-size:12px;">No items with an FFS date yet.</div>';
+  const onHoldHtml = onHoldItems.length ? `
+    <div class="roadmap-onhold">
+      <div class="roadmap-onhold-label">On Hold</div>
+      <div class="onhold-list">
+        ${onHoldItems.map(i => `<span class="onhold-item">${esc(i.name)}</span>`).join('')}
+      </div>
+    </div>` : '';
   const legendHtml = `
     <div class="legend">
       <div class="legend-item"><div class="legend-dot" style="background:#00c875"></div>100%</div>
@@ -1032,6 +1082,7 @@ function renderChart(items, secondaryItems = []) {
           </div>
         </div>
       </div>
+      ${onHoldHtml}
       ${legendHtml}
     </div>`;
 }
@@ -1331,7 +1382,11 @@ async function loadData(manual = false) {
     const upgradeItems = allItems
       .filter(i => i.group_id === UPGRADES_GROUP_ID && i.ffsDate)
       .sort((a, b) => parseDate(a.fcsDate || a.ffsDate) - parseDate(b.fcsDate || b.ffsDate));
-    renderChart(chartItems, upgradeItems);
+    // On Hold: names only (no dates or confidence), matched by group title
+    const onHoldItems = allItems
+      .filter(i => /^\s*on\s*hold\s*$/i.test(i.group_title || ''))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    renderChart(chartItems, upgradeItems, onHoldItems);
     // Update shared cache; render whichever secondary views are active
     liveItemsCache = allItems;
     renderTimeline(allItems);
